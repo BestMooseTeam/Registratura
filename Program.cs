@@ -4,6 +4,11 @@ var foms = new Foms();
 var archive = new Archive();
 var reg = new Registratura(gosReestr, foms, archive);
 
+// Восстанавливаем очередь с прошлого запуска (если файла нет — начнём с пустой).
+reg.Restore(await QueueStorage.LoadAsync());
+if (reg.Count() > 0)
+    Console.WriteLine($"Загружена сохранённая очередь: {reg.Count()} чел.");
+
 while (true)
 {
     Console.WriteLine();
@@ -22,9 +27,12 @@ while (true)
     var choice = Console.ReadLine();
     if (choice is null or "0")
     {
+        await QueueStorage.SaveAsync(reg.Waiting); // сохраняем очередь на выход
         Console.WriteLine("До свидания!");
         break;
     }
+
+    var changed = false; // менялась ли очередь — тогда сохраним файл
 
     try
     {
@@ -32,13 +40,16 @@ while (true)
         {
             case "1":
                 Register(priority: false);
+                changed = true;
                 break;
             case "2":
                 Register(priority: true);
+                changed = true;
                 break;
             case "3":
                 var called = reg.CallNext();
                 Console.WriteLine($"Пациент №{called.Ticket} ({called.Name}), пройдите в кабинет.");
+                changed = true;
                 break;
             case "4":
                 break; // табло покажется в finally
@@ -50,9 +61,11 @@ while (true)
             case "6":
                 var left = reg.Leave(AskTicket());
                 Console.WriteLine($"Талон №{left.Ticket} убран из очереди.");
+                changed = true;
                 break;
             case "7":
                 await RegisterByPin();
+                changed = true;
                 break;
             case "8":
                 await DemoAsync();
@@ -91,6 +104,9 @@ while (true)
     {
         ShowBoard();
     }
+
+    if (changed)
+        await QueueStorage.SaveAsync(reg.Waiting); // очередь изменилась — пишем в файл
 }
 
 // Поставить пациента в очередь вручную: имя, телефон (Enter — пропустить), приоритет.

@@ -29,6 +29,18 @@ public class Registratura
     /// <summary>Кто следующий на вызов (или null, если очередь пуста).</summary>
     public Patient? Next() => _queue.Count > 0 ? _queue[0] : null;
 
+    /// <summary>Очередь ожидающих только для чтения — чтобы сохранить её в файл.</summary>
+    public IReadOnlyList<Patient> Waiting => _queue;
+
+    /// <summary>Восстановить очередь из сохранённого списка (при старте программы).</summary>
+    public void Restore(IEnumerable<Patient> patients)
+    {
+        _queue.Clear();
+        _queue.AddRange(patients);
+        // Счётчик талонов продолжаем с самого большого номера, чтобы не выдать дубль
+        _lastTicket = _queue.Count > 0 ? _queue.Max(p => p.Ticket) : 0;
+    }
+
     /// <summary>
     /// Поставить нового пациента в очередь.
     /// priority — льготники (ветераны, беременные, с ребёнком до года) идут в начало.
