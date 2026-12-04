@@ -88,6 +88,13 @@ public class Registratura
         return index + 1;
     }
 
+    /// <summary>
+    /// Убрать всех, кто подходит под условие, и вернуть их число.
+    /// Внутри List.RemoveAll — удаление многих за один проход без багов с индексами.
+    /// </summary>
+    public int RemoveAll(Func<Patient, bool> predicate) =>
+        _queue.RemoveAll(p => predicate(p));
+
     /// <summary>Убрать пациента из очереди по номеру талона. Бросает TicketNotFoundException, если талона нет.</summary>
     public Patient Leave(int ticket)
     {

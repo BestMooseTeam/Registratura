@@ -3,6 +3,7 @@ var gosReestr = new GosReestr();
 var foms = new Foms();
 var archive = new Archive();
 var reg = new Registratura(gosReestr, foms, archive);
+var sms = new SmsNotifier();
 
 // Восстанавливаем очередь с прошлого запуска (если файла нет — начнём с пустой).
 reg.Restore(await QueueStorage.LoadAsync());
@@ -21,6 +22,7 @@ while (true)
     Console.WriteLine("6 — уйти из очереди");
     Console.WriteLine("7 — регистрация по ПИН (госреестр + ФОМС + архив)");
     Console.WriteLine("8 — демонстрация async: последовательно vs параллельно");
+    Console.WriteLine("9 — оповестить очередь по SMS");
     Console.WriteLine("0 — выход");
     Console.Write("Выбор: ");
 
@@ -69,6 +71,9 @@ while (true)
                 break;
             case "8":
                 await DemoAsync();
+                break;
+            case "9":
+                changed = await NotifyQueueAsync();
                 break;
             default:
                 Console.WriteLine("Нет такого пункта меню.");
@@ -162,6 +167,37 @@ async Task DemoAsync()
     var cardt = archive.GetCardNumberAsync(pin);
     await Task.WhenAll(ct, pt, cardt);
     Clock.Log($"готово: {(await ct)?.Name}, {((await pt) ? "полис есть" : "без полиса")}, {await cardt} (самый долгий ≈ 2 с)");
+}
+
+// Оповестить всю очередь по SMS. Возвращает true, если очередь изменилась.
+async Task<bool> NotifyQueueAsync()
+{
+    if (reg.Count() == 0)
+    {
+        Console.WriteLine("Очередь пуста, оповещать некого.");
+        return false;
+    }
+
+    // Обходим КОПИЮ (ToList): рассылка не меняет очередь прямо во время перебора.
+    foreach (var p in reg.Waiting.ToList())
+    {
+        try
+        {
+            // async Task + await в try: ошибку отправки ловим здесь, программа не падает
+            await sms.SendAsync(p.Phone, $"Талон №{p.Ticket}, подойдите к регистратуре");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"№{p.Ticket} ({p.Name}): SMS не доставлено — {ex.Message}");
+        }
+    }
+
+    // Удаляем всех без телефона одним проходом через RemoveAll — без багов с индексами
+    int removed = reg.RemoveAll(p => string.IsNullOrWhiteSpace(p.Phone));
+    if (removed > 0)
+        Console.WriteLine($"Убрано из очереди (нет телефона для связи): {removed}");
+
+    return removed > 0;
 }
 
 // Спросить номер талона. TryParse проверяет ввод; ошибку отдаём как FormatException.
