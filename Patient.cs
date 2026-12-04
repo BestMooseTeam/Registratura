@@ -1,5 +1,3 @@
-namespace Registratura;
-
 /// <summary>Пациент в электронной очереди регистратуры.</summary>
 public class Patient
 {
